@@ -75,6 +75,85 @@ namespace Boson.ClickUp.Net
 
 		#endregion [ Authorization ]
 
+		#region [ Attachments ]
+
+		public async Task<Response<Attachment>> CreateTaskAttachment(
+			string task_id,
+			string fileName,
+			Stream fileStream,
+			string contentType = "application/octet-stream",
+			bool custom_task_ids = false,
+			double team_id = default)
+		{
+			ArgumentException.ThrowIfNullOrEmpty(task_id);
+			ArgumentException.ThrowIfNullOrEmpty(fileName);
+			ArgumentNullException.ThrowIfNull(fileStream);
+
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(custom_task_ids), custom_task_ids }
+			};
+			if (team_id != default)
+			{
+				parameters.Add(nameof(team_id), team_id);
+			}
+
+			var trueEndpoint = $"{Endpoint}/task/{Uri.EscapeDataString(task_id)}/attachment";
+			trueEndpoint = QueryHelpers.AddQueryString(
+				trueEndpoint,
+				parameters.ToDictionary(p => p.Key, p => p.Value.ToString()!.ToLower()));
+
+			using var multipart = new MultipartFormDataContent();
+			var streamContent = new StreamContent(fileStream);
+			streamContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(contentType);
+			multipart.Add(streamContent, "attachment", fileName);
+
+			var response = await Send(new HttpRequestMessage(HttpMethod.Post, trueEndpoint)
+			{
+				Content = multipart
+			});
+			return Unwrap<Attachment>(response);
+		}
+
+		public async Task<Response<Attachment>> CreateTaskAttachment(
+			string task_id,
+			string fileName,
+			byte[] fileContents,
+			string contentType = "application/octet-stream",
+			bool custom_task_ids = false,
+			double team_id = default)
+		{
+			ArgumentNullException.ThrowIfNull(fileContents);
+			using var stream = new MemoryStream(fileContents, writable: false);
+			return await CreateTaskAttachment(
+				task_id,
+				fileName,
+				stream,
+				contentType,
+				custom_task_ids,
+				team_id);
+		}
+
+		public async Task<Response<Attachment>> CreateTaskAttachment(
+			string task_id,
+			string filePath,
+			bool custom_task_ids = false,
+			double team_id = default)
+		{
+			ArgumentException.ThrowIfNullOrEmpty(filePath);
+
+			using var stream = File.OpenRead(filePath);
+			return await CreateTaskAttachment(
+				task_id,
+				Path.GetFileName(filePath),
+				stream,
+				"application/octet-stream",
+				custom_task_ids,
+				team_id);
+		}
+
+		#endregion [ Attachments ]
+
 		#region [ Comments ]
 
 		public async Task<Response<IEnumerable<Comment>>> GetTaskComments(string task_id, bool custom_task_ids = default, double team_id = default, int start = default, string start_id = default)

@@ -99,6 +99,34 @@ namespace Boson.ClickUp.Net.Tests
 			handler.Requests[4].RequestUri!.Query.ShouldContain("team_id=456");
 		}
 
+		[TestMethod]
+		public async Task Create_Task_Attachment_Uses_Multipart_Request()
+		{
+			var handler = new RecordingHandler("{\"id\":\"attachment.png\",\"version\":\"0\",\"date\":1569988578766,\"title\":\"attachment.png\",\"extension\":\"png\",\"thumbnail_small\":\"https://example.test/small.png\",\"thumbnail_large\":\"https://example.test/large.png\",\"url\":\"https://example.test/attachment.png\"}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var fileContents = Encoding.UTF8.GetBytes("test attachment");
+
+			var result = await api.CreateTaskAttachment(
+				"abc 123",
+				"attachment.png",
+				fileContents,
+				"image/png",
+				custom_task_ids: true,
+				team_id: 456);
+
+			result.Success.ShouldBeTrue();
+			result.Value.title.ShouldBe("attachment.png");
+			handler.Requests.Count.ShouldBe(1);
+			handler.Requests[0].Method.ShouldBe(HttpMethod.Post);
+			handler.Requests[0].RequestUri!.AbsolutePath.ShouldBe("/api/v2/task/abc%20123/attachment");
+			handler.Requests[0].RequestUri!.Query.ShouldContain("custom_task_ids=true");
+			handler.Requests[0].RequestUri!.Query.ShouldContain("team_id=456");
+			handler.Requests[0].Content!.Headers.ContentType!.MediaType.ShouldStartWith("multipart/form-data");
+			handler.Bodies[0]!.ShouldContain("attachment");
+			handler.Bodies[0]!.ShouldContain("attachment.png");
+			handler.Bodies[0]!.ShouldContain("test attachment");
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;
