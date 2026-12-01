@@ -62,6 +62,43 @@ namespace Boson.ClickUp.Net.Tests
 			handler.Bodies[1]!.ShouldContain("\"name\":\"New Space Name\"");
 		}
 
+		[TestMethod]
+		public async Task Tag_Calls_Use_The_Expected_Routes_Methods_And_Payloads()
+		{
+			var handler = new RecordingHandler("{\"tags\":[{\"name\":\"Important\",\"tag_fg\":\"#111111\",\"tag_bg\":\"#222222\"}],\"tag\":{\"name\":\"Important\",\"fg_color\":\"#111111\",\"bg_color\":\"#222222\"}}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var tag = new Tag("Important", "#111111", "#222222");
+
+			await api.GetSpaceTags(512);
+			await api.CreateSpaceTag(512, tag);
+			await api.EditSpaceTag(512, "Old Tag", tag);
+			await api.DeleteSpaceTag(512, "Old Tag");
+			await api.AddTagToTask("abc 123", "Important Tag", custom_task_ids: true, team_id: 456);
+			await api.RemoveTagFromTask("abc 123", "Important Tag", custom_task_ids: true, team_id: 456);
+
+			handler.Requests.Select(r => r.Method).ShouldBe(new[]
+			{
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Put,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Delete
+			});
+			handler.Requests[0].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/512/tag");
+			handler.Requests[1].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/512/tag");
+			handler.Requests[2].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/512/tag/Old%20Tag");
+			handler.Requests[3].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/512/tag/Old%20Tag");
+			handler.Requests[4].RequestUri!.AbsolutePath.ShouldBe("/api/v2/task/abc%20123/tag/Important%20Tag");
+			handler.Requests[5].RequestUri!.AbsolutePath.ShouldBe("/api/v2/task/abc%20123/tag/Important%20Tag");
+
+			handler.Bodies[1]!.ShouldContain("\"tag_fg\":\"#111111\"");
+			handler.Bodies[2]!.ShouldContain("\"fg_color\":\"#111111\"");
+			handler.Bodies[2]!.ShouldContain("\"bg_color\":\"#222222\"");
+			handler.Requests[4].RequestUri!.Query.ShouldContain("custom_task_ids=true");
+			handler.Requests[4].RequestUri!.Query.ShouldContain("team_id=456");
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;
