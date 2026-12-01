@@ -156,18 +156,132 @@ namespace Boson.ClickUp.Net
 
 		#region [ Comments ]
 
-		public async Task<Response<IEnumerable<Comment>>> GetTaskComments(string task_id, bool custom_task_ids = default, double team_id = default, int start = default, string start_id = default)
+		public async Task<Response<IEnumerable<Comment>>> GetTaskComments(string task_id, bool custom_task_ids = default, double? team_id = null, long? start = null, string? start_id = null)
 		{
 			var parameters = new Dictionary<string, object>
 			{
-				{ nameof(team_id), team_id },
 				{ nameof(custom_task_ids), custom_task_ids },
-				{ nameof(start), start },
-				{ nameof(start_id), start_id },
 			};
+			if (team_id.HasValue)
+			{
+				parameters.Add(nameof(team_id), team_id.Value);
+			}
+			if (start.HasValue)
+			{
+				parameters.Add(nameof(start), start.Value);
+			}
+			if (start_id is not null)
+			{
+				parameters.Add(nameof(start_id), start_id);
+			}
 
-			var response = await MakeCall(HttpMethod.Get, $"task/{task_id}/comment", parameters);
+			var response = await MakeCall(HttpMethod.Get, $"task/{Uri.EscapeDataString(task_id)}/comment", parameters);
 			return Unwrap<IEnumerable<Comment>>(response, r => r.comments);
+		}
+
+		public async Task<Response<CommentCreateResponse>> CreateTaskComment(
+			string task_id,
+			CreateTaskCommentRequest comment,
+			bool custom_task_ids = false,
+			double? team_id = null)
+		{
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(custom_task_ids), custom_task_ids }
+			};
+			if (team_id.HasValue)
+			{
+				parameters.Add(nameof(team_id), team_id.Value);
+			}
+
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"task/{Uri.EscapeDataString(task_id)}/comment",
+				comment,
+				parameters);
+			return Unwrap<CommentCreateResponse>(response);
+		}
+
+		public async Task<Response<IEnumerable<Comment>>> GetListComments(double list_id, long? start = null, string? start_id = null)
+		{
+			var parameters = new Dictionary<string, object>();
+			if (start.HasValue)
+			{
+				parameters.Add(nameof(start), start.Value);
+			}
+			if (start_id is not null)
+			{
+				parameters.Add(nameof(start_id), start_id);
+			}
+
+			var response = await MakeCall(HttpMethod.Get, $"list/{list_id}/comment", parameters);
+			return Unwrap<IEnumerable<Comment>>(response, r => r.comments);
+		}
+
+		public async Task<Response<CommentCreateResponse>> CreateListComment(double list_id, CreateListCommentRequest comment)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"list/{list_id}/comment", comment);
+			return Unwrap<CommentCreateResponse>(response);
+		}
+
+		public async Task<Response<IEnumerable<Comment>>> GetChatViewComments(string view_id, long? start = null, string? start_id = null)
+		{
+			var parameters = new Dictionary<string, object>();
+			if (start.HasValue)
+			{
+				parameters.Add(nameof(start), start.Value);
+			}
+			if (start_id is not null)
+			{
+				parameters.Add(nameof(start_id), start_id);
+			}
+
+			var response = await MakeCall(
+				HttpMethod.Get,
+				$"view/{Uri.EscapeDataString(view_id)}/comment",
+				parameters);
+			return Unwrap<IEnumerable<Comment>>(response, r => r.comments);
+		}
+
+		public async Task<Response<CommentCreateResponse>> CreateChatViewComment(string view_id, CreateViewCommentRequest comment)
+		{
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"view/{Uri.EscapeDataString(view_id)}/comment",
+				comment);
+			return Unwrap<CommentCreateResponse>(response);
+		}
+
+		public async Task<Response> UpdateComment(string comment_id, UpdateCommentRequest comment)
+		{
+			var response = await MakeCall(
+				HttpMethod.Put,
+				$"comment/{Uri.EscapeDataString(comment_id)}",
+				comment);
+			return Unwrap(response);
+		}
+
+		public async Task<Response> DeleteComment(string comment_id)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"comment/{Uri.EscapeDataString(comment_id)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response<IEnumerable<Comment>>> GetThreadedComments(string comment_id)
+		{
+			var response = await MakeCall(
+				HttpMethod.Get,
+				$"comment/{Uri.EscapeDataString(comment_id)}/reply");
+			return Unwrap<IEnumerable<Comment>>(response, r => r.comments);
+		}
+
+		public async Task<Response> CreateThreadedComment(string comment_id, CreateTaskCommentRequest comment)
+		{
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"comment/{Uri.EscapeDataString(comment_id)}/reply",
+				comment);
+			return Unwrap(response);
 		}
 
         #endregion [ Comments ]

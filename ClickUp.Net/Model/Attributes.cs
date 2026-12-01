@@ -5,6 +5,6 @@ namespace Boson.ClickUp.Net.Model
 	public class Attributes
 	{
 		[JsonPropertyName("block-id")]
-		public string blockid { get; set; }
+		public string blockid { get; set; } = string.Empty;
 	}
 }
