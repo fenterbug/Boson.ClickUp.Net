@@ -8,5 +8,7 @@
         public List<Team> teams { get; set; }
         public User user { get; set; }
         public Custom_Roles[] custom_roles { get; set; }
+        public List<Tag> tags { get; set; }
+        public Tag tag { get; set; }
     }
 }

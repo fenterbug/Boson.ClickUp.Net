@@ -113,6 +113,98 @@ namespace Boson.ClickUp.Net
 
         #endregion [ Roles ]
 
+        #region [ Tags ]
+
+		public async Task<Response<IEnumerable<Tag>>> GetSpaceTags(double space_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"space/{space_id}/tag");
+			return Unwrap<IEnumerable<Tag>>(response, r => r.tags);
+		}
+
+		public async Task<Response<IEnumerable<Tag>>> GetTags(double space_id)
+		{
+			return await GetSpaceTags(space_id);
+		}
+
+		public async Task<Response> CreateSpaceTag(double space_id, Tag tag)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"space/{space_id}/tag", new { tag });
+			return Unwrap(response);
+		}
+
+		public async Task<Response> CreateTag(double space_id, Tag tag)
+		{
+			return await CreateSpaceTag(space_id, tag);
+		}
+
+		public async Task<Response<Tag>> EditSpaceTag(double space_id, string tag_name, Tag tag)
+		{
+			var payloadTag = new
+			{
+				name = tag.name,
+				fg_color = tag.fg_color ?? tag.tag_fg,
+				bg_color = tag.bg_color ?? tag.tag_bg
+			};
+			var response = await MakeCall(HttpMethod.Put, $"space/{space_id}/tag/{Uri.EscapeDataString(tag_name)}", new { tag = payloadTag });
+			return Unwrap<Tag>(response, r => r.tag);
+		}
+
+		public async Task<Response<Tag>> UpdateSpaceTag(double space_id, string tag_name, Tag tag)
+		{
+			return await EditSpaceTag(space_id, tag_name, tag);
+		}
+
+		public async Task<Response> DeleteSpaceTag(double space_id, string tag_name)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"space/{space_id}/tag/{Uri.EscapeDataString(tag_name)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response> DeleteTag(double space_id, string tag_name)
+		{
+			return await DeleteSpaceTag(space_id, tag_name);
+		}
+
+		public async Task<Response> AddTagToTask(string task_id, string tag_name, bool custom_task_ids = false, double team_id = default)
+		{
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(custom_task_ids), custom_task_ids }
+			};
+			if (team_id != default)
+			{
+				parameters.Add(nameof(team_id), team_id);
+			}
+			var response = await MakeCall(HttpMethod.Post, $"task/{Uri.EscapeDataString(task_id)}/tag/{Uri.EscapeDataString(tag_name)}", parameters);
+			return Unwrap(response);
+		}
+
+		public async Task<Response> AddTag(string task_id, string tag_name, bool custom_task_ids = false, double team_id = default)
+		{
+			return await AddTagToTask(task_id, tag_name, custom_task_ids, team_id);
+		}
+
+		public async Task<Response> RemoveTagFromTask(string task_id, string tag_name, bool custom_task_ids = false, double team_id = default)
+		{
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(custom_task_ids), custom_task_ids }
+			};
+			if (team_id != default)
+			{
+				parameters.Add(nameof(team_id), team_id);
+			}
+			var response = await MakeCall(HttpMethod.Delete, $"task/{Uri.EscapeDataString(task_id)}/tag/{Uri.EscapeDataString(tag_name)}", parameters);
+			return Unwrap(response);
+		}
+
+		public async Task<Response> RemoveTag(string task_id, string tag_name, bool custom_task_ids = false, double team_id = default)
+		{
+			return await RemoveTagFromTask(task_id, tag_name, custom_task_ids, team_id);
+		}
+
+        #endregion [ Tags ]
+
         #region [ Spaces ]
 
         public async Task<Response<Space>> CreateSpace(double team_id, Space space)
