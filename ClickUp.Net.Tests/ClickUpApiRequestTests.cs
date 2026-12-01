@@ -127,6 +127,94 @@ namespace Boson.ClickUp.Net.Tests
 			handler.Bodies[0]!.ShouldContain("test attachment");
 		}
 
+		[TestMethod]
+		public async Task List_Calls_Use_Expected_Routes_Methods_And_Payloads()
+		{
+			var handler = new RecordingHandler("{}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var createRequest = new CreateListRequest("New List")
+			{
+				content = "List description",
+				markdown_content = "# Markdown",
+				due_date = 1710000000000,
+				due_date_time = true,
+				priority = 2,
+				assignee = 123,
+				status = "red"
+			};
+			var updateRequest = new UpdateListRequest("Updated List")
+			{
+				assignee = "none",
+				unset_status = true
+			};
+			var templateRequest = new ListTemplateRequest("Templated List")
+			{
+				options = new ListTemplateOptions
+				{
+					return_immediately = false,
+					attachments = true,
+					skip_weekends = true
+				}
+			};
+
+			await api.GetLists(456, archived: true);
+			await api.CreateList(456, createRequest);
+			await api.GetFolderlessLists(789);
+			await api.CreateFolderlessList(789, createRequest);
+			await api.GetList("list 124");
+			await api.UpdateList("list 124", updateRequest);
+			await api.DeleteList("list 124");
+			await api.AddTaskToList("list 124", "task 9hz");
+			await api.RemoveTaskFromList("list 124", "task 9hz");
+			await api.CreateFolderListFromTemplate("folder 456", "t-15363293", templateRequest);
+			await api.CreateSpaceListFromTemplate("space 789", "t-15363293", templateRequest);
+
+			handler.Requests.Select(r => r.Method).ShouldBe(new[]
+			{
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Put,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Post
+			});
+			handler.Requests[0].RequestUri!.AbsolutePath.ShouldBe("/api/v2/folder/456/list");
+			handler.Requests[0].RequestUri!.Query.ShouldContain("archived=true");
+			handler.Requests[1].RequestUri!.AbsolutePath.ShouldBe("/api/v2/folder/456/list");
+			handler.Requests[2].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/789/list");
+			handler.Requests[2].RequestUri!.Query.ShouldContain("archived=false");
+			handler.Requests[3].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/789/list");
+			handler.Requests[4].RequestUri!.AbsolutePath.ShouldBe("/api/v2/list/list%20124");
+			handler.Requests[5].RequestUri!.AbsolutePath.ShouldBe("/api/v2/list/list%20124");
+			handler.Requests[6].RequestUri!.AbsolutePath.ShouldBe("/api/v2/list/list%20124");
+			handler.Requests[7].RequestUri!.AbsolutePath.ShouldBe("/api/v2/list/list%20124/task/task%209hz");
+			handler.Requests[8].RequestUri!.AbsolutePath.ShouldBe("/api/v2/list/list%20124/task/task%209hz");
+			handler.Requests[9].RequestUri!.AbsolutePath.ShouldBe("/api/v2/folder/folder%20456/list_template/t-15363293");
+			handler.Requests[10].RequestUri!.AbsolutePath.ShouldBe("/api/v2/space/space%20789/list_template/t-15363293");
+			handler.Bodies[1]!.ShouldContain("\"markdown_content\":\"# Markdown\"");
+			handler.Bodies[5]!.ShouldContain("\"assignee\":\"none\"");
+			handler.Bodies[5]!.ShouldContain("\"unset_status\":true");
+			handler.Bodies[9]!.ShouldContain("\"return_immediately\":false");
+			handler.Bodies[9]!.ShouldContain("\"attachments\":true");
+		}
+
+		[TestMethod]
+		public async Task Get_Lists_Unwraps_List_Collection()
+		{
+			var handler = new RecordingHandler("{\"lists\":[{\"id\":\"124\",\"name\":\"Backend\"}]}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var result = await api.GetFolderlessLists(789);
+
+			result.Success.ShouldBeTrue();
+			result.Value.Single().name.ShouldBe("Backend");
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;
