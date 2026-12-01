@@ -174,11 +174,95 @@ namespace Boson.ClickUp.Net
 
         #region [ Lists ]
 
-		public async Task<Response<IEnumerable<List>>> GetLists (int folderId)
+		public async Task<Response<IEnumerable<List>>> GetLists(int folderId, bool archived = false)
 		{
-			var response = await MakeCall(HttpMethod.Get, $"folder/{folderId}/list?archived=false");
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(archived), archived }
+			};
+			var response = await MakeCall(HttpMethod.Get, $"folder/{folderId}/list", parameters);
 			return Unwrap<IEnumerable<List>>(response, r => r.lists);
-        }
+		}
+
+		public async Task<Response<List>> CreateList(double folder_id, CreateListRequest list)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"folder/{folder_id}/list", list);
+			return Unwrap<List>(response);
+		}
+
+		public async Task<Response<IEnumerable<List>>> GetFolderlessLists(double space_id, bool archived = false)
+		{
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(archived), archived }
+			};
+			var response = await MakeCall(HttpMethod.Get, $"space/{space_id}/list", parameters);
+			return Unwrap<IEnumerable<List>>(response, r => r.lists);
+		}
+
+		public async Task<Response<List>> CreateFolderlessList(double space_id, CreateListRequest list)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"space/{space_id}/list", list);
+			return Unwrap<List>(response);
+		}
+
+		public async Task<Response<List>> GetList(string list_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"list/{Uri.EscapeDataString(list_id)}");
+			return Unwrap<List>(response);
+		}
+
+		public async Task<Response<List>> UpdateList(string list_id, UpdateListRequest list)
+		{
+			var response = await MakeCall(HttpMethod.Put, $"list/{Uri.EscapeDataString(list_id)}", list);
+			return Unwrap<List>(response);
+		}
+
+		public async Task<Response> DeleteList(string list_id)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"list/{Uri.EscapeDataString(list_id)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response> AddTaskToList(string list_id, string task_id)
+		{
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"list/{Uri.EscapeDataString(list_id)}/task/{Uri.EscapeDataString(task_id)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response> RemoveTaskFromList(string list_id, string task_id)
+		{
+			var response = await MakeCall(
+				HttpMethod.Delete,
+				$"list/{Uri.EscapeDataString(list_id)}/task/{Uri.EscapeDataString(task_id)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response<ListTemplateResponse>> CreateFolderListFromTemplate(
+			string folder_id,
+			string template_id,
+			ListTemplateRequest request)
+		{
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"folder/{Uri.EscapeDataString(folder_id)}/list_template/{Uri.EscapeDataString(template_id)}",
+				request);
+			return Unwrap<ListTemplateResponse>(response);
+		}
+
+		public async Task<Response<ListTemplateResponse>> CreateSpaceListFromTemplate(
+			string space_id,
+			string template_id,
+			ListTemplateRequest request)
+		{
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"space/{Uri.EscapeDataString(space_id)}/list_template/{Uri.EscapeDataString(template_id)}",
+				request);
+			return Unwrap<ListTemplateResponse>(response);
+		}
 
 		#endregion [ Lists ]
 
