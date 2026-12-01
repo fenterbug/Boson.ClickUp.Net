@@ -368,6 +368,86 @@ namespace Boson.ClickUp.Net
 
         #endregion [ Tags ]
 
+        #region [ Views ]
+
+		public async Task<Response<IEnumerable<View>>> GetTeamViews(string team_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"team/{Uri.EscapeDataString(team_id)}/view");
+			return Unwrap<IEnumerable<View>>(response, r => r.views);
+		}
+
+		public async Task<Response<View>> CreateTeamView(string team_id, CreateViewRequest view)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"team/{Uri.EscapeDataString(team_id)}/view", view);
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response<IEnumerable<View>>> GetSpaceViews(string space_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"space/{Uri.EscapeDataString(space_id)}/view");
+			return Unwrap<IEnumerable<View>>(response, r => r.views);
+		}
+
+		public async Task<Response<View>> CreateSpaceView(string space_id, CreateViewRequest view)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"space/{Uri.EscapeDataString(space_id)}/view", view);
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response<IEnumerable<View>>> GetFolderViews(string folder_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"folder/{Uri.EscapeDataString(folder_id)}/view");
+			return Unwrap<IEnumerable<View>>(response, r => r.views);
+		}
+
+		public async Task<Response<View>> CreateFolderView(string folder_id, CreateViewRequest view)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"folder/{Uri.EscapeDataString(folder_id)}/view", view);
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response<IEnumerable<View>>> GetListViews(string list_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"list/{Uri.EscapeDataString(list_id)}/view");
+			return Unwrap<IEnumerable<View>>(response, r => r.views);
+		}
+
+		public async Task<Response<View>> CreateListView(string list_id, CreateViewRequest view)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"list/{Uri.EscapeDataString(list_id)}/view", view);
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response<View>> GetView(string view_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"view/{Uri.EscapeDataString(view_id)}");
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response<View>> UpdateView(string view_id, UpdateViewRequest view)
+		{
+			var response = await MakeCall(HttpMethod.Put, $"view/{Uri.EscapeDataString(view_id)}", view);
+			return Unwrap<View>(response, r => r.view);
+		}
+
+		public async Task<Response> DeleteView(string view_id)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"view/{Uri.EscapeDataString(view_id)}");
+			return Unwrap(response);
+		}
+
+		public async Task<Response<ViewTasksResponse>> GetViewTasks(string view_id, int page = 0)
+		{
+			var parameters = new Dictionary<string, object>
+			{
+				{ nameof(page), page }
+			};
+			var response = await MakeCall(HttpMethod.Get, $"view/{Uri.EscapeDataString(view_id)}/task", parameters);
+			return Unwrap<ViewTasksResponse>(response);
+		}
+
+		#endregion [ Views ]
+
         #region [ Spaces ]
 
         public async Task<Response<Space>> CreateSpace(double team_id, Space space)

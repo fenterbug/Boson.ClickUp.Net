@@ -215,6 +215,87 @@ namespace Boson.ClickUp.Net.Tests
 			result.Value.Single().name.ShouldBe("Backend");
 		}
 
+		[TestMethod]
+		public async Task View_Calls_Use_Expected_Routes_Methods_And_Payloads()
+		{
+			var handler = new RecordingHandler("{\"views\":[{\"id\":\"view-1\",\"name\":\"Sprint\"}],\"view\":{\"id\":\"view-1\",\"name\":\"Sprint\"},\"tasks\":[{\"id\":\"task-1\"}],\"last_page\":true}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var createRequest = new CreateViewRequest(
+				"Sprint",
+				"list",
+				new { field = "status", dir = 1, collapsed = Array.Empty<string>(), ignore = false },
+				new { field = (string?)null, dir = (int?)null, collapsed = Array.Empty<string>() },
+				new { fields = new[] { new { field = "priority", dir = -1, idx = 0 } } },
+				new { op = "AND", fields = Array.Empty<string>(), search = "", show_closed = false },
+				new { fields = Array.Empty<string>() },
+				new { assignees = Array.Empty<string>(), assigned_comments = false, unassigned_tasks = false },
+				new { show_task_locations = false, show_subtasks = 3 });
+			var updateRequest = new UpdateViewRequest(
+				"Sprint",
+				"list",
+				new ViewParent("list 1", 6),
+				createRequest.grouping,
+				createRequest.divide,
+				createRequest.sorting,
+				createRequest.filters,
+				createRequest.columns,
+				createRequest.team_sidebar,
+				createRequest.settings);
+
+			var teamViews = await api.GetTeamViews("team 1");
+			var createdTeamView = await api.CreateTeamView("team 1", createRequest);
+			await api.GetSpaceViews("space 2");
+			await api.CreateSpaceView("space 2", createRequest);
+			await api.GetFolderViews("folder 3");
+			await api.CreateFolderView("folder 3", createRequest);
+			await api.GetListViews("list 4");
+			await api.CreateListView("list 4", createRequest);
+			var view = await api.GetView("view 5");
+			await api.UpdateView("view 5", updateRequest);
+			await api.DeleteView("view 5");
+			var tasks = await api.GetViewTasks("view 5", page: 2);
+
+			handler.Requests.Select(r => r.Method).ShouldBe(new[]
+			{
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Put,
+				HttpMethod.Delete,
+				HttpMethod.Get
+			});
+			handler.Requests.Select(r => r.RequestUri!.AbsolutePath).ShouldBe(new[]
+			{
+				"/api/v2/team/team%201/view",
+				"/api/v2/team/team%201/view",
+				"/api/v2/space/space%202/view",
+				"/api/v2/space/space%202/view",
+				"/api/v2/folder/folder%203/view",
+				"/api/v2/folder/folder%203/view",
+				"/api/v2/list/list%204/view",
+				"/api/v2/list/list%204/view",
+				"/api/v2/view/view%205",
+				"/api/v2/view/view%205",
+				"/api/v2/view/view%205",
+				"/api/v2/view/view%205/task"
+			});
+			handler.Requests[11].RequestUri!.Query.ShouldContain("page=2");
+			handler.Bodies[1]!.ShouldContain("\"grouping\":");
+			handler.Bodies[1]!.ShouldContain("\"team_sidebar\":");
+			handler.Bodies[9]!.ShouldContain("\"parent\":{\"id\":\"list 1\",\"type\":6}");
+			teamViews.Value.Single().id.ShouldBe("view-1");
+			createdTeamView.Value.id.ShouldBe("view-1");
+			view.Value.id.ShouldBe("view-1");
+			tasks.Value.last_page.ShouldBeTrue();
+			tasks.Value.tasks.Single().GetProperty("id").GetString().ShouldBe("task-1");
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;
