@@ -460,6 +460,22 @@ namespace Boson.ClickUp.Net
 
 		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, Dictionary<string, object>? parameters = default)
 		{
+			return await Send(new HttpRequestMessage(method, BuildEndpoint(ApiCall, parameters)));
+		}
+
+		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, object payload, Dictionary<string, object>? parameters = default)
+		{
+			var TrueEndpoint = BuildEndpoint(ApiCall, parameters);
+			var serializedPayload = JsonSerializer.Serialize(payload);
+
+			return await Send(new HttpRequestMessage(method, TrueEndpoint)
+			{
+				Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
+			});
+		}
+
+		private string BuildEndpoint(string ApiCall, Dictionary<string, object>? parameters)
+		{
 			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
 			if (parameters != null)
 			{
@@ -470,18 +486,7 @@ namespace Boson.ClickUp.Net
 				TrueEndpoint = QueryHelpers.AddQueryString(TrueEndpoint, cleanParms);
 			}
 
-			return await Send(new HttpRequestMessage(method, TrueEndpoint));
-		}
-
-		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, object payload)
-		{
-			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
-			var serializedPayload = JsonSerializer.Serialize(payload);
-
-			return await Send(new HttpRequestMessage(method, TrueEndpoint)
-			{
-				Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
-			});
+			return TrueEndpoint;
 		}
 
 		private async Task<Response<string>> Send(HttpRequestMessage request)
