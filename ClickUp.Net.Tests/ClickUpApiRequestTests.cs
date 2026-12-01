@@ -45,6 +45,102 @@ namespace Boson.ClickUp.Net.Tests
 			var query = handler.Requests.Single().RequestUri!.Query;
 			query.ShouldContain("custom_task_ids=false");
 			query.ShouldNotContain("start_id");
+			query.ShouldNotContain("team_id");
+			query.ShouldNotContain("start=");
+		}
+
+		[TestMethod]
+		public async Task Comment_Calls_Use_Expected_Routes_Methods_Queries_And_Payloads()
+		{
+			var handler = new RecordingHandler("{}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var taskComment = new CreateTaskCommentRequest("Task comment", notify_all: true)
+			{
+				assignee = 183,
+				group_assignee = "group-1"
+			};
+			var listComment = new CreateListCommentRequest("List comment", assignee: 183, notify_all: true);
+			var viewComment = new CreateViewCommentRequest("View comment", notify_all: true);
+			var updateComment = new UpdateCommentRequest("Updated comment", assignee: 183, resolved: true)
+			{
+				group_assignee = "group-2"
+			};
+
+			await api.GetTaskComments("task 1", custom_task_ids: true, team_id: 789, start: 1700000000000, start_id: "comment 0");
+			await api.CreateTaskComment("task 1", taskComment, custom_task_ids: true, team_id: 789);
+			await api.GetListComments("list 456", start: 1700000000000, start_id: "comment 1");
+			await api.CreateListComment("list 456", listComment);
+			await api.GetChatViewComments("view 9", start: 1700000000000, start_id: "comment 2");
+			await api.CreateChatViewComment("view 9", viewComment);
+			await api.UpdateComment("comment 7", updateComment);
+			await api.DeleteComment("comment 7");
+			await api.GetThreadedComments("comment 7");
+			await api.CreateThreadedComment("comment 7", taskComment);
+
+			handler.Requests.Select(r => r.Method).ShouldBe(new[]
+			{
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Post,
+				HttpMethod.Put,
+				HttpMethod.Delete,
+				HttpMethod.Get,
+				HttpMethod.Post
+			});
+			handler.Requests.Select(r => r.RequestUri!.AbsolutePath).ShouldBe(new[]
+			{
+				"/api/v2/task/task%201/comment",
+				"/api/v2/task/task%201/comment",
+				"/api/v2/list/list%20456/comment",
+				"/api/v2/list/list%20456/comment",
+				"/api/v2/view/view%209/comment",
+				"/api/v2/view/view%209/comment",
+				"/api/v2/comment/comment%207",
+				"/api/v2/comment/comment%207",
+				"/api/v2/comment/comment%207/reply",
+				"/api/v2/comment/comment%207/reply"
+			});
+			handler.Requests[0].RequestUri!.Query.ShouldContain("custom_task_ids=true");
+			handler.Requests[0].RequestUri!.Query.ShouldContain("team_id=789");
+			handler.Requests[0].RequestUri!.Query.ShouldContain("start=1700000000000");
+			handler.Requests[1].RequestUri!.Query.ShouldContain("custom_task_ids=true");
+			handler.Requests[1].RequestUri!.Query.ShouldContain("team_id=789");
+			handler.Requests[2].RequestUri!.Query.ShouldContain("start_id=comment%201");
+			handler.Requests[4].RequestUri!.Query.ShouldContain("start=1700000000000");
+			handler.Bodies[1]!.ShouldContain("\"comment_text\":\"Task comment\"");
+			handler.Bodies[1]!.ShouldContain("\"group_assignee\":\"group-1\"");
+			handler.Bodies[3]!.ShouldContain("\"assignee\":183");
+			handler.Bodies[5]!.ShouldBe("{\"comment_text\":\"View comment\",\"notify_all\":true}");
+			handler.Bodies[6]!.ShouldContain("\"resolved\":true");
+			handler.Bodies[6]!.ShouldContain("\"group_assignee\":\"group-2\"");
+			handler.Bodies[9]!.ShouldContain("\"comment_text\":\"Task comment\"");
+			handler.Requests[0].Headers.GetValues("Authorization").ShouldBe(new[] { "pk_123_ABC" });
+		}
+
+		[TestMethod]
+		public async Task Comment_Responses_Map_Comments_And_Creation_Receipts()
+		{
+			var commentsHandler = new RecordingHandler("{\"comments\":[{\"id\":\"458\",\"comment\":[{\"text\":\"Task comment content\",\"attributes\":{\"block-id\":\"block-1\"}}],\"comment_text\":\"Task comment content\",\"user\":{\"id\":183,\"username\":\"John Doe\"},\"resolved\":false,\"reactions\":[],\"date\":\"1568036964079\",\"reply_count\":\"0\"}]}");
+			var api = new ClickUpApi(commentsHandler).WithPersonalToken("pk_123_ABC");
+
+			var comments = await api.GetTaskComments("9hz");
+
+			comments.Success.ShouldBeTrue();
+			comments.Value.Single().id.ShouldBe("458");
+			comments.Value.Single().comment.Single().text.ShouldBe("Task comment content");
+			comments.Value.Single().comment.Single().attributes.blockid.ShouldBe("block-1");
+
+			var createdHandler = new RecordingHandler("{\"id\":\"458\",\"hist_id\":\"26508\",\"date\":1568036964079}");
+			var createdApi = new ClickUpApi(createdHandler).WithPersonalToken("pk_123_ABC");
+			var created = await createdApi.CreateTaskComment("9hz", new CreateTaskCommentRequest("Task comment", notify_all: false));
+
+			created.Success.ShouldBeTrue();
+			created.Value.id.ShouldBe("458");
+			created.Value.hist_id.ShouldBe("26508");
+			created.Value.date.ShouldBe(1568036964079);
 		}
 
 		[TestMethod]
