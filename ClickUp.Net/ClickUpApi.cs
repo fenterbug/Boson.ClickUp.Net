@@ -18,11 +18,15 @@ namespace Boson.ClickUp.Net
         #region [ Constructors and Setup ]
 
         public ClickUpApi()
-		{
-			var handler = new SocketsHttpHandler
+			: this(new SocketsHttpHandler
 			{
 				PooledConnectionLifetime = TimeSpan.FromMinutes(15) // Recreate every 15 minutes
-			};
+			})
+		{
+		}
+
+		public ClickUpApi(HttpMessageHandler handler)
+		{
 			client = new HttpClient(handler);
 		}
 
@@ -204,46 +208,40 @@ namespace Boson.ClickUp.Net
 			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
 			if (parameters != null)
 			{
-				var cleanParms = parameters.ToDictionary(p => p.Key, p => p.Value.ToString().ToLower());
+				// Leave out parameters the caller didn't provide (e.g. a null string), rather than calling ToString() on null.
+				var cleanParms = parameters
+					.Where(p => p.Value is not null)
+					.ToDictionary(p => p.Key, p => p.Value.ToString()!.ToLower());
 				TrueEndpoint = QueryHelpers.AddQueryString(TrueEndpoint, cleanParms);
 			}
 
-            client.DefaultRequestHeaders.Add("Authorization", Token);
-            HttpResponseMessage? request = method switch
-            {
-                HttpMethod m when m == HttpMethod.Delete => await client.DeleteAsync(TrueEndpoint),
-                _ => await client.GetAsync(TrueEndpoint),
-            };
-            var httpResponse = await request.Content.ReadAsStringAsync();
-
-			var response = new Response<string>
-			{
-				Error = JsonSerializer.Deserialize<ErrorResult>(httpResponse),
-				Value = httpResponse
-			};
-
-			return response;
+			return await Send(new HttpRequestMessage(method, TrueEndpoint));
 		}
 
 		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, object payload)
 		{
 			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
 			var serializedPayload = JsonSerializer.Serialize(payload);
-			var data = new StringContent(serializedPayload, Encoding.UTF8, "application/json");
 
-			HttpResponseMessage? request = null;
-			client.DefaultRequestHeaders.Add("Authorization", Token);
-            request = method switch
-            {
-                HttpMethod m when m == HttpMethod.Post => await client.PostAsync(TrueEndpoint, data),
-                _ => await client.PutAsync(TrueEndpoint, data),
-            };
-            var httpResponse = await request.Content.ReadAsStringAsync();
+			return await Send(new HttpRequestMessage(method, TrueEndpoint)
+			{
+				Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
+			});
+		}
+
+		private async Task<Response<string>> Send(HttpRequestMessage request)
+		{
+			// Set the token on each request instead of on client.DefaultRequestHeaders. The client is shared by every
+			// call made through this instance, and adding a second Authorization value to its default headers throws.
+			request.Headers.TryAddWithoutValidation("Authorization", Token);
+
+			using var httpResponse = await client.SendAsync(request);
+			var content = await httpResponse.Content.ReadAsStringAsync();
 
 			var response = new Response<string>
 			{
-				Error = JsonSerializer.Deserialize<ErrorResult>(httpResponse),
-				Value = httpResponse
+				Error = JsonSerializer.Deserialize<ErrorResult>(content),
+				Value = content
 			};
 
 			return response;
