@@ -296,6 +296,99 @@ namespace Boson.ClickUp.Net.Tests
 			tasks.Value.tasks.Single().GetProperty("id").GetString().ShouldBe("task-1");
 		}
 
+		[TestMethod]
+		public async Task Guest_Calls_Use_Expected_Routes_Methods_And_Payloads()
+		{
+			var handler = new RecordingHandler("{}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var inviteRequest = new InviteGuestRequest("guest@example.com")
+			{
+				can_edit_tags = true
+			};
+			var editRequest = new EditGuestRequest
+			{
+				custom_role_id = 12345
+			};
+
+			await api.InviteGuestToWorkspace(333, inviteRequest);
+			await api.GetGuest(333, 184);
+			await api.EditGuestOnWorkspace(333, 184, editRequest);
+			await api.RemoveGuestFromWorkspace(333, 184);
+			await api.AddGuestToTask("task 9hz", 184, GuestPermissionLevel.edit, include_shared: false, custom_task_ids: true, team_id: 456);
+			await api.RemoveGuestFromTask("task 9hz", 184);
+			await api.AddGuestToList("list 124", 184, GuestPermissionLevel.comment);
+			await api.RemoveGuestFromList("list 124", 184, include_shared: true);
+			await api.AddGuestToFolder("folder 456", 184, GuestPermissionLevel.create);
+			await api.RemoveGuestFromFolder("folder 456", 184);
+
+			handler.Requests.Select(r => r.Method).ShouldBe(new[]
+			{
+				HttpMethod.Post,
+				HttpMethod.Get,
+				HttpMethod.Put,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Delete,
+				HttpMethod.Post,
+				HttpMethod.Delete
+			});
+			handler.Requests.Select(r => r.RequestUri!.AbsolutePath).ShouldBe(new[]
+			{
+				"/api/v2/team/333/guest",
+				"/api/v2/team/333/guest/184",
+				"/api/v2/team/333/guest/184",
+				"/api/v2/team/333/guest/184",
+				"/api/v2/task/task%209hz/guest/184",
+				"/api/v2/task/task%209hz/guest/184",
+				"/api/v2/list/list%20124/guest/184",
+				"/api/v2/list/list%20124/guest/184",
+				"/api/v2/folder/folder%20456/guest/184",
+				"/api/v2/folder/folder%20456/guest/184"
+			});
+			handler.Requests[0].Headers.GetValues("Authorization").ShouldBe(new[] { "pk_123_ABC" });
+			handler.Requests[4].RequestUri!.Query.ShouldBe("?include_shared=false&custom_task_ids=true&team_id=456");
+			handler.Requests[5].RequestUri!.Query.ShouldBe("?custom_task_ids=false");
+			handler.Requests[6].RequestUri!.Query.ShouldBe(string.Empty);
+			handler.Requests[7].RequestUri!.Query.ShouldBe("?include_shared=true");
+			handler.Bodies[0].ShouldBe("{\"email\":\"guest@example.com\",\"can_edit_tags\":true}");
+			handler.Bodies[2].ShouldBe("{\"custom_role_id\":12345}");
+			handler.Bodies[4].ShouldBe("{\"permission_level\":\"edit\"}");
+			handler.Bodies[6].ShouldBe("{\"permission_level\":\"comment\"}");
+			handler.Bodies[8].ShouldBe("{\"permission_level\":\"create\"}");
+			handler.Bodies[1].ShouldBeNull();
+		}
+
+		[TestMethod]
+		public async Task Guest_Response_Maps_Guest_And_Shared_Items()
+		{
+			var handler = new RecordingHandler("{\"guest\":{\"user\":{\"id\":184,\"username\":null,\"email\":\"guest@example.com\",\"color\":null,\"profilePicture\":null,\"initials\":\"G\",\"role\":4,\"custom_role\":{\"id\":12345,\"name\":\"guest custom\"},\"last_active\":null,\"date_joined\":null,\"date_invited\":\"1583358383412\"},\"invited_by\":{\"id\":183,\"color\":\"#827718\",\"username\":\"Jerry\",\"email\":\"jerry@example.com\",\"initials\":\"J\",\"profilePicture\":\"https://attachments.clickup.com/profilePictures/profile.jpg\"},\"can_see_time_spent\":true,\"can_see_time_estimated\":true,\"can_edit_tags\":true,\"can_create_views\":true,\"can_see_points_estimated\":true,\"shared\":{\"tasks\":[{\"id\":\"c04\",\"name\":\"Task Name\",\"permission_level\":\"read\"}],\"lists\":[{\"id\":\"1427\",\"name\":\"List Name\",\"permission_level\":\"read\"}],\"folders\":[]}}}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.AddGuestToList("1427", 184, GuestPermissionLevel.read);
+
+			response.Success.ShouldBeTrue();
+			response.Value.user!.email.ShouldBe("guest@example.com");
+			response.Value.invited_by!.username.ShouldBe("Jerry");
+			response.Value.can_edit_tags.ShouldBeTrue();
+			response.Value.shared!.tasks.Single().id.ShouldBe("c04");
+			response.Value.shared.lists.Single().permission_level.ShouldBe(GuestPermissionLevel.read);
+		}
+
+		[TestMethod]
+		public async Task Guest_Workspace_Calls_Map_Team()
+		{
+			var handler = new RecordingHandler("{\"team\":{\"id\":\"333\",\"name\":\"Team Name\",\"color\":\"#8D00D4\",\"avatar\":null,\"members\":[{\"user\":{\"id\":184,\"username\":null,\"email\":\"guest@example.com\",\"color\":null,\"profilePicture\":null,\"initials\":\"G\",\"role\":4,\"custom_role\":{\"id\":12345,\"name\":\"guest custom\"},\"last_active\":null,\"date_joined\":null,\"date_invited\":\"1583358383412\"}}],\"roles\":[{\"id\":4,\"name\":\"guest\",\"custom\":false}]}}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.InviteGuestToWorkspace(333, new InviteGuestRequest("guest@example.com"));
+
+			response.Success.ShouldBeTrue();
+			response.Value.id.ShouldBe("333");
+			response.Value.members.First().user.email.ShouldBe("guest@example.com");
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;

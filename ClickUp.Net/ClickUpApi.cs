@@ -172,6 +172,93 @@ namespace Boson.ClickUp.Net
 
         #endregion [ Comments ]
 
+		#region [ Guests ]
+
+		public async Task<Response<Team>> InviteGuestToWorkspace(double team_id, InviteGuestRequest guest)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"team/{team_id}/guest", guest);
+			return Unwrap<Team>(response, r => r.team);
+		}
+
+		public async Task<Response<Guest>> GetGuest(double team_id, double guest_id)
+		{
+			var response = await MakeCall(HttpMethod.Get, $"team/{team_id}/guest/{guest_id}");
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> EditGuestOnWorkspace(double team_id, double guest_id, EditGuestRequest guest)
+		{
+			var response = await MakeCall(HttpMethod.Put, $"team/{team_id}/guest/{guest_id}", guest);
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Team>> RemoveGuestFromWorkspace(double team_id, double guest_id)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"team/{team_id}/guest/{guest_id}");
+			return Unwrap<Team>(response, r => r.team);
+		}
+
+		public async Task<Response<Guest>> AddGuestToTask(string task_id, double guest_id, GuestPermissionLevel permission_level, bool? include_shared = null, bool custom_task_ids = false, double team_id = default)
+		{
+			var parameters = TaskGuestParameters(include_shared, custom_task_ids, team_id);
+			var response = await MakeCall(HttpMethod.Post, $"task/{Uri.EscapeDataString(task_id)}/guest/{guest_id}", new { permission_level }, parameters);
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> RemoveGuestFromTask(string task_id, double guest_id, bool? include_shared = null, bool custom_task_ids = false, double team_id = default)
+		{
+			var parameters = TaskGuestParameters(include_shared, custom_task_ids, team_id);
+			var response = await MakeCall(HttpMethod.Delete, $"task/{Uri.EscapeDataString(task_id)}/guest/{guest_id}", parameters);
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> AddGuestToList(string list_id, double guest_id, GuestPermissionLevel permission_level, bool? include_shared = null)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"list/{Uri.EscapeDataString(list_id)}/guest/{guest_id}", new { permission_level }, IncludeShared(include_shared));
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> RemoveGuestFromList(string list_id, double guest_id, bool? include_shared = null)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"list/{Uri.EscapeDataString(list_id)}/guest/{guest_id}", IncludeShared(include_shared));
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> AddGuestToFolder(string folder_id, double guest_id, GuestPermissionLevel permission_level, bool? include_shared = null)
+		{
+			var response = await MakeCall(HttpMethod.Post, $"folder/{Uri.EscapeDataString(folder_id)}/guest/{guest_id}", new { permission_level }, IncludeShared(include_shared));
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		public async Task<Response<Guest>> RemoveGuestFromFolder(string folder_id, double guest_id, bool? include_shared = null)
+		{
+			var response = await MakeCall(HttpMethod.Delete, $"folder/{Uri.EscapeDataString(folder_id)}/guest/{guest_id}", IncludeShared(include_shared));
+			return Unwrap<Guest>(response, r => r.guest);
+		}
+
+		private static Dictionary<string, object> IncludeShared(bool? include_shared)
+		{
+			var parameters = new Dictionary<string, object>();
+			if (include_shared.HasValue)
+			{
+				parameters.Add(nameof(include_shared), include_shared.Value);
+			}
+			return parameters;
+		}
+
+		private static Dictionary<string, object> TaskGuestParameters(bool? include_shared, bool custom_task_ids, double team_id)
+		{
+			var parameters = IncludeShared(include_shared);
+			parameters.Add(nameof(custom_task_ids), custom_task_ids);
+			if (team_id != default)
+			{
+				parameters.Add(nameof(team_id), team_id);
+			}
+			return parameters;
+		}
+
+		#endregion [ Guests ]
+
         #region [ Lists ]
 
 		public async Task<Response<IEnumerable<List>>> GetLists(int folderId, bool archived = false)
@@ -540,6 +627,22 @@ namespace Boson.ClickUp.Net
 
 		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, Dictionary<string, object>? parameters = default)
 		{
+			return await Send(new HttpRequestMessage(method, BuildEndpoint(ApiCall, parameters)));
+		}
+
+		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, object payload, Dictionary<string, object>? parameters = default)
+		{
+			var TrueEndpoint = BuildEndpoint(ApiCall, parameters);
+			var serializedPayload = JsonSerializer.Serialize(payload);
+
+			return await Send(new HttpRequestMessage(method, TrueEndpoint)
+			{
+				Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
+			});
+		}
+
+		private string BuildEndpoint(string ApiCall, Dictionary<string, object>? parameters)
+		{
 			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
 			if (parameters != null)
 			{
@@ -550,18 +653,7 @@ namespace Boson.ClickUp.Net
 				TrueEndpoint = QueryHelpers.AddQueryString(TrueEndpoint, cleanParms);
 			}
 
-			return await Send(new HttpRequestMessage(method, TrueEndpoint));
-		}
-
-		private async Task<Response<string>> MakeCall(HttpMethod method, string ApiCall, object payload)
-		{
-			var TrueEndpoint = $"{Endpoint}/{ApiCall}";
-			var serializedPayload = JsonSerializer.Serialize(payload);
-
-			return await Send(new HttpRequestMessage(method, TrueEndpoint)
-			{
-				Content = new StringContent(serializedPayload, Encoding.UTF8, "application/json")
-			});
+			return TrueEndpoint;
 		}
 
 		private async Task<Response<string>> Send(HttpRequestMessage request)
