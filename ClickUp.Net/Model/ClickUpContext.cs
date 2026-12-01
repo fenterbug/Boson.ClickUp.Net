@@ -10,5 +10,7 @@
         public Custom_Roles[] custom_roles { get; set; }
         public List<Tag> tags { get; set; }
         public Tag tag { get; set; }
+        public List<View> views { get; set; }
+        public View view { get; set; }
     }
 }
