@@ -60,7 +60,7 @@ namespace Boson.ClickUp.Net.Model
 		public int assignee { get; set; }
 
 		[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-		public int? group_assignee { get; set; }
+		public string? group_assignee { get; set; }
 
 		public bool resolved { get; set; }
 	}

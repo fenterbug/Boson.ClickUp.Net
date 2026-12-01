@@ -63,13 +63,13 @@ namespace Boson.ClickUp.Net.Tests
 			var viewComment = new CreateViewCommentRequest("View comment", notify_all: true);
 			var updateComment = new UpdateCommentRequest("Updated comment", assignee: 183, resolved: true)
 			{
-				group_assignee = 456
+				group_assignee = "group-2"
 			};
 
 			await api.GetTaskComments("task 1", custom_task_ids: true, team_id: 789, start: 1700000000000, start_id: "comment 0");
 			await api.CreateTaskComment("task 1", taskComment, custom_task_ids: true, team_id: 789);
-			await api.GetListComments(456, start: 1700000000000, start_id: "comment 1");
-			await api.CreateListComment(456, listComment);
+			await api.GetListComments("list 456", start: 1700000000000, start_id: "comment 1");
+			await api.CreateListComment("list 456", listComment);
 			await api.GetChatViewComments("view 9", start: 1700000000000, start_id: "comment 2");
 			await api.CreateChatViewComment("view 9", viewComment);
 			await api.UpdateComment("comment 7", updateComment);
@@ -94,8 +94,8 @@ namespace Boson.ClickUp.Net.Tests
 			{
 				"/api/v2/task/task%201/comment",
 				"/api/v2/task/task%201/comment",
-				"/api/v2/list/456/comment",
-				"/api/v2/list/456/comment",
+				"/api/v2/list/list%20456/comment",
+				"/api/v2/list/list%20456/comment",
 				"/api/v2/view/view%209/comment",
 				"/api/v2/view/view%209/comment",
 				"/api/v2/comment/comment%207",
@@ -115,7 +115,7 @@ namespace Boson.ClickUp.Net.Tests
 			handler.Bodies[3]!.ShouldContain("\"assignee\":183");
 			handler.Bodies[5]!.ShouldBe("{\"comment_text\":\"View comment\",\"notify_all\":true}");
 			handler.Bodies[6]!.ShouldContain("\"resolved\":true");
-			handler.Bodies[6]!.ShouldContain("\"group_assignee\":456");
+			handler.Bodies[6]!.ShouldContain("\"group_assignee\":\"group-2\"");
 			handler.Bodies[9]!.ShouldContain("\"comment_text\":\"Task comment\"");
 			handler.Requests[0].Headers.GetValues("Authorization").ShouldBe(new[] { "pk_123_ABC" });
 		}

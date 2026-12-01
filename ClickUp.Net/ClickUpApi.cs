@@ -202,7 +202,7 @@ namespace Boson.ClickUp.Net
 			return Unwrap<CommentCreateResponse>(response);
 		}
 
-		public async Task<Response<IEnumerable<Comment>>> GetListComments(double list_id, long? start = null, string? start_id = null)
+		public async Task<Response<IEnumerable<Comment>>> GetListComments(string list_id, long? start = null, string? start_id = null)
 		{
 			var parameters = new Dictionary<string, object>();
 			if (start.HasValue)
@@ -214,13 +214,19 @@ namespace Boson.ClickUp.Net
 				parameters.Add(nameof(start_id), start_id);
 			}
 
-			var response = await MakeCall(HttpMethod.Get, $"list/{list_id}/comment", parameters);
+			var response = await MakeCall(
+				HttpMethod.Get,
+				$"list/{Uri.EscapeDataString(list_id)}/comment",
+				parameters);
 			return Unwrap<IEnumerable<Comment>>(response, r => r.comments);
 		}
 
-		public async Task<Response<CommentCreateResponse>> CreateListComment(double list_id, CreateListCommentRequest comment)
+		public async Task<Response<CommentCreateResponse>> CreateListComment(string list_id, CreateListCommentRequest comment)
 		{
-			var response = await MakeCall(HttpMethod.Post, $"list/{list_id}/comment", comment);
+			var response = await MakeCall(
+				HttpMethod.Post,
+				$"list/{Uri.EscapeDataString(list_id)}/comment",
+				comment);
 			return Unwrap<CommentCreateResponse>(response);
 		}
 
