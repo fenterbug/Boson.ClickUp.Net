@@ -785,13 +785,41 @@ namespace Boson.ClickUp.Net
 			using var httpResponse = await client.SendAsync(request);
 			var content = await httpResponse.Content.ReadAsStringAsync();
 
+			var error = ReadError(content);
+
+			// ClickUp reports most failures as {"err":"...","ECODE":"..."}, but a proxy, an outage or a bad route can
+			// return an HTTP error with an empty, non-JSON or incomplete body. Report those as failures as well.
+			if (!httpResponse.IsSuccessStatusCode && (error is null || !error.IsError))
+			{
+				error = new ErrorResult
+				{
+					err = string.IsNullOrWhiteSpace(error?.err)
+						? (string.IsNullOrWhiteSpace(content) ? httpResponse.ReasonPhrase ?? httpResponse.StatusCode.ToString() : content)
+						: error.err,
+					ECODE = $"HTTP_{(int)httpResponse.StatusCode}"
+				};
+			}
+
 			var response = new Response<string>
 			{
-				Error = JsonSerializer.Deserialize<ErrorResult>(content),
+				Error = error,
 				Value = content
 			};
 
 			return response;
+		}
+
+		private static ErrorResult? ReadError(string content)
+		{
+			try
+			{
+				return JsonSerializer.Deserialize<ErrorResult>(content);
+			}
+			catch (JsonException)
+			{
+				// Empty or non-JSON bodies, and JSON that isn't an object, don't carry a ClickUp error.
+				return null;
+			}
 		}
 
 		#endregion [ MakeCall ]

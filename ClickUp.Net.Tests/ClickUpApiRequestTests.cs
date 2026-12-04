@@ -485,13 +485,84 @@ namespace Boson.ClickUp.Net.Tests
 			response.Value.members.First().user.email.ShouldBe("guest@example.com");
 		}
 
+		[TestMethod]
+		public async Task ClickUp_Error_Response_Is_Reported_As_A_Failure()
+		{
+			var handler = new RecordingHandler("{\"err\":\"Token invalid\",\"ECODE\":\"OAUTH_025\"}", HttpStatusCode.Unauthorized);
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_bad");
+
+			var response = await api.GetAuthorizedUser();
+
+			response.Success.ShouldBeFalse();
+			response.Value.ShouldBeNull();
+			response.Error.err.ShouldBe("Token invalid");
+			response.Error.ECODE.ShouldBe("OAUTH_025");
+		}
+
+		[TestMethod]
+		public async Task Http_Error_With_A_Non_Json_Body_Is_Reported_As_A_Failure()
+		{
+			var handler = new RecordingHandler("<html><body>502 Bad Gateway</body></html>", HttpStatusCode.BadGateway, "text/html");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.GetSpace(790);
+
+			response.Success.ShouldBeFalse();
+			response.Value.ShouldBeNull();
+			response.Error.ECODE.ShouldBe("HTTP_502");
+			response.Error.err.ShouldContain("502 Bad Gateway");
+		}
+
+		[TestMethod]
+		public async Task Http_Error_With_An_Empty_Body_Is_Reported_As_A_Failure()
+		{
+			var handler = new RecordingHandler("", HttpStatusCode.NotFound, "text/plain");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.DeleteSpace(790);
+
+			response.Success.ShouldBeFalse();
+			response.Error.ECODE.ShouldBe("HTTP_404");
+			response.Error.err.ShouldBe("Not Found");
+		}
+
+		[TestMethod]
+		public async Task Http_Error_Without_An_Error_Code_Is_Reported_As_A_Failure()
+		{
+			var handler = new RecordingHandler("{\"err\":\"Internal server error\"}", HttpStatusCode.InternalServerError);
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.GetSpaces(1);
+
+			response.Success.ShouldBeFalse();
+			response.Value.ShouldBeNull();
+			response.Error.err.ShouldBe("Internal server error");
+			response.Error.ECODE.ShouldBe("HTTP_500");
+		}
+
+		[TestMethod]
+		public async Task Successful_Call_With_An_Empty_Body_Succeeds()
+		{
+			var handler = new RecordingHandler("", HttpStatusCode.NoContent);
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var response = await api.DeleteComment("456");
+
+			response.Success.ShouldBeTrue();
+			response.Error.ShouldBeNull();
+		}
+
 		private class RecordingHandler : HttpMessageHandler
 		{
 			private readonly string responseBody;
+			private readonly HttpStatusCode statusCode;
+			private readonly string mediaType;
 
-			public RecordingHandler(string responseBody)
+			public RecordingHandler(string responseBody, HttpStatusCode statusCode = HttpStatusCode.OK, string mediaType = "application/json")
 			{
 				this.responseBody = responseBody;
+				this.statusCode = statusCode;
+				this.mediaType = mediaType;
 			}
 
 			public List<HttpRequestMessage> Requests { get; } = new();
@@ -503,9 +574,9 @@ namespace Boson.ClickUp.Net.Tests
 				Requests.Add(request);
 				Bodies.Add(request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken));
 
-				return new HttpResponseMessage(HttpStatusCode.OK)
+				return new HttpResponseMessage(statusCode)
 				{
-					Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+					Content = new StringContent(responseBody, Encoding.UTF8, mediaType)
 				};
 			}
 		}
