@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Text.Json;
 
 using Boson.ClickUp.Net.Model;
 
@@ -309,6 +310,50 @@ namespace Boson.ClickUp.Net.Tests
 
 			result.Success.ShouldBeTrue();
 			result.Value.Single().name.ShouldBe("Backend");
+		}
+
+		[TestMethod]
+		public async Task Get_Space_Maps_Enabled_Features()
+		{
+			var handler = new RecordingHandler("{\"id\":\"790\",\"name\":\"Space Name\",\"private\":false,\"multiple_assignees\":false,\"features\":{\"due_dates\":{\"enabled\":true,\"start_date\":true,\"remap_due_dates\":false,\"remap_closed_due_date\":false},\"time_tracking\":{\"enabled\":true},\"tags\":{\"enabled\":true},\"time_estimates\":{\"enabled\":false},\"checklists\":{\"enabled\":true},\"custom_fields\":{\"enabled\":true},\"remap_dependencies\":{\"enabled\":false},\"dependency_warning\":{\"enabled\":false},\"portfolios\":{\"enabled\":false}}}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+
+			var result = await api.GetSpace(790);
+
+			result.Success.ShouldBeTrue();
+			var features = result.Value.features;
+			features.due_dates.enabled.ShouldBeTrue();
+			features.due_dates.start_date.ShouldBeTrue();
+			features.time_tracking.enabled.ShouldBeTrue();
+			features.tags.enabled.ShouldBeTrue();
+			features.checklists.enabled.ShouldBeTrue();
+			features.custom_fields.enabled.ShouldBeTrue();
+			features.time_estimates.enabled.ShouldBeFalse();
+		}
+
+		[TestMethod]
+		public async Task Update_Space_Sends_The_Features_And_Settings_Of_The_Space()
+		{
+			var handler = new RecordingHandler("{\"id\":\"790\",\"name\":\"Space Name\"}");
+			var api = new ClickUpApi(handler).WithPersonalToken("pk_123_ABC");
+			var space = new Space("Space Name", multiple_assignees: true)
+			{
+				admin_can_manager = true
+			};
+			space.features.due_dates.enabled = true;
+			space.features.time_tracking.enabled = true;
+
+			await api.UpdateSpace(790, space);
+
+			using var body = JsonDocument.Parse(handler.Bodies.Single()!);
+			var root = body.RootElement;
+			root.GetProperty("admin_can_manage").GetBoolean().ShouldBeTrue();
+			root.TryGetProperty("admin_can_manager", out _).ShouldBeFalse();
+			root.GetProperty("multiple_assignees").GetBoolean().ShouldBeTrue();
+			var features = root.GetProperty("features");
+			features.GetProperty("due_dates").GetProperty("enabled").GetBoolean().ShouldBeTrue();
+			features.GetProperty("time_tracking").GetProperty("enabled").GetBoolean().ShouldBeTrue();
+			features.GetProperty("tags").GetProperty("enabled").GetBoolean().ShouldBeFalse();
 		}
 
 		[TestMethod]

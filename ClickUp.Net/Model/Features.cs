@@ -35,22 +35,22 @@
 
 	public class Features
 	{
-		public Checklists checklists => new();
-		public CustomFields custom_fields => new();
-		public CustomItems custom_items => new();
-		public DependencyWarning dependency_warning => new();
-		public DueDates due_dates => new();
-		public Emails emails => new();
-		public Milestones milestones => new();
-		public MultipleAssignees multiple_assignees => new();
-		public Points points => new();
-		public Portfolios portfolios => new();
-		public RemapDependencies remap_dependencies => new();
-		public Sprints sprints => new();
-		public Tags tags => new();
-		public TimeEstimates time_estimates => new();
-		public TimeTracking time_tracking => new();
-		public Zoom zoom => new();
+		public Checklists checklists { get; set; } = new();
+		public CustomFields custom_fields { get; set; } = new();
+		public CustomItems custom_items { get; set; } = new();
+		public DependencyWarning dependency_warning { get; set; } = new();
+		public DueDates due_dates { get; set; } = new();
+		public Emails emails { get; set; } = new();
+		public Milestones milestones { get; set; } = new();
+		public MultipleAssignees multiple_assignees { get; set; } = new();
+		public Points points { get; set; } = new();
+		public Portfolios portfolios { get; set; } = new();
+		public RemapDependencies remap_dependencies { get; set; } = new();
+		public Sprints sprints { get; set; } = new();
+		public Tags tags { get; set; } = new();
+		public TimeEstimates time_estimates { get; set; } = new();
+		public TimeTracking time_tracking { get; set; } = new();
+		public Zoom zoom { get; set; } = new();
 	}
 
 	public class Milestones

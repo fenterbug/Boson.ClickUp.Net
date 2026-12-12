@@ -14,6 +14,7 @@ namespace Boson.ClickUp.Net.Model
         public bool @private { get; set; }
 
         public bool access { get; set; }
+        [JsonPropertyName("admin_can_manage")]
         public bool admin_can_manager { get; set; }
 
         public bool archived { get; set; }
